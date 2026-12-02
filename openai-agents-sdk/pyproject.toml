@@ -15,7 +15,7 @@ test = [
     "pytest==9.2.0",
 ]
 dev = [
-    "bolt-python-personal-agent-openai-agents-sdk[test]",
+    "pytest==9.2.0",
     "ruff==0.17.6",
 ]
 
