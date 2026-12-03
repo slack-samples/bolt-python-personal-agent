@@ -46,7 +46,6 @@ class TestMessage:
             logger=test_logger,
             say=self.fake_say,
             say_stream=Mock(),
-            set_status=Mock(),
         )
 
     @patch("listeners.events.message.run_agent", new_callable=AsyncMock)
@@ -182,6 +181,19 @@ class TestMessage:
         assert deps.is_private_reply is True
 
     @patch("listeners.events.message.run_agent", new_callable=AsyncMock)
+    def test_dm_error_warns_and_leaves_processing(self, run_agent):
+        run_agent.side_effect = Exception("test exception")
+
+        self.handle({"channel_type": "im", "text": "What's new?", "ts": "t1"})
+
+        self.fake_say.assert_called_once()
+        statuses = self.fake_client.agents_sessions_setStatus.call_args_list
+        assert [status.kwargs for status in statuses] == [
+            {"channel_id": "C123", "thread_ts": "t1", "status": "processing"},
+            {"channel_id": "C123", "thread_ts": "t1", "status": "active"},
+        ]
+
+    @patch("listeners.events.message.run_agent", new_callable=AsyncMock)
     def test_teammate_reply_in_engaged_thread_excludes_owner_history(
         self, run_agent, monkeypatch, fresh_store
     ):
@@ -314,7 +326,6 @@ class TestMessage:
             logger=test_logger,
             say=self.fake_say,
             say_stream=say_stream,
-            set_status=Mock(),
         )
 
         run_agent.assert_not_called()
@@ -343,7 +354,6 @@ class TestMessage:
             logger=test_logger,
             say=self.fake_say,
             say_stream=say_stream,
-            set_status=Mock(),
         )
 
     @patch("listeners.events.message.run_agent", new_callable=AsyncMock)

@@ -34,7 +34,6 @@ async def mention(context, event, say_stream=None):
         logger=test_logger,
         say=AsyncMock(),
         say_stream=say_stream or AsyncMock(return_value=make_streamer()),
-        set_status=AsyncMock(),
     )
 
 
@@ -120,7 +119,6 @@ async def test_mention_from_a_bot_is_ignored(run_agent):
         logger=test_logger,
         say=say,
         say_stream=say_stream,
-        set_status=AsyncMock(),
     )
 
     run_agent.assert_not_called()
