@@ -1,13 +1,13 @@
 import asyncio
 from logging import Logger
 
-from slack_bolt import BoltContext, Say, SayStream, SetStatus
+from slack_bolt import BoltContext, Say, SayStream
 from slack_sdk import WebClient
 
 from agent import AgentDeps, run_agent
 from agent.reply_deps import build_reply_deps
 from listeners.views.feedback_builder import build_feedback_blocks
-from thread_context import conversation_store
+from thread_context import conversation_store, run_store
 
 LEARNED_SUBTYPES = {None, "file_share", "thread_broadcast"}
 
@@ -21,7 +21,6 @@ def handle_message(
     logger: Logger,
     say: Say,
     say_stream: SayStream,
-    set_status: SetStatus,
 ):
     """Handle messages sent to the agent via DM or in threads the bot is part of.
 
@@ -33,9 +32,7 @@ def handle_message(
     is_dm = event.get("channel_type") == "im"
 
     if should_reply(context, event, is_dm):
-        reply_to_message(
-            client, context, event, logger, say, say_stream, set_status, is_dm
-        )
+        reply_to_message(client, context, event, logger, say, say_stream, is_dm)
     elif should_learn(context, event, is_dm):
         learn_from_message(client, context, event, logger)
 
@@ -106,9 +103,11 @@ def reply_to_message(
     logger: Logger,
     say: Say,
     say_stream: SayStream,
-    set_status: SetStatus,
     is_dm: bool,
 ):
+    stopped = run_store.start(
+        context.channel_id, event.get("thread_ts") or event["ts"], event["ts"]
+    )
     try:
         channel_id = context.channel_id
         text = event.get("text", "")
@@ -118,15 +117,8 @@ def reply_to_message(
 
         history = conversation_store.get_history(channel_id, thread_ts, user_id)
 
-        set_status(
-            status="Thinking...",
-            loading_messages=[
-                "Teaching the hamsters to type faster…",
-                "Untangling the internet cables…",
-                "Consulting the office goldfish…",
-                "Polishing up the response just for you…",
-                "Convincing the AI to stop overthinking…",
-            ],
+        client.agents_sessions_setStatus(
+            channel_id=channel_id, thread_ts=thread_ts, status="processing"
         )
 
         if history:
@@ -135,7 +127,9 @@ def reply_to_message(
             input_items = text
 
         deps = build_reply_deps(client, context, event, is_private_reply=is_dm)
-        result = asyncio.run(run_agent(input_items, deps))
+        result = asyncio.run(run_agent(input_items, deps, stopped=stopped))
+        if stopped.is_set():
+            return
 
         streamer = say_stream()
         streamer.append(markdown_text=result.final_output)
@@ -147,8 +141,21 @@ def reply_to_message(
         )
 
     except Exception as e:
+        if stopped.is_set():
+            return
         logger.exception("Failed to handle message")
-        say(
-            text=f":warning: Something went wrong! ({e})",
-            thread_ts=event.get("thread_ts") or event.get("ts"),
+        try:
+            say(
+                text=f":warning: Something went wrong! ({e})",
+                thread_ts=event.get("thread_ts") or event.get("ts"),
+            )
+        finally:
+            client.agents_sessions_setStatus(
+                channel_id=context.channel_id,
+                thread_ts=event.get("thread_ts") or event["ts"],
+                status="active",
+            )
+    finally:
+        run_store.finish(
+            context.channel_id, event.get("thread_ts") or event["ts"], stopped
         )

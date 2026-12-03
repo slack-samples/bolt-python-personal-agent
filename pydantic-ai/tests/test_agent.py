@@ -3,6 +3,7 @@ import importlib
 from unittest.mock import Mock, patch
 
 import pytest
+from pydantic_ai import CancellationToken, RunCancelled
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.toolsets import FunctionToolset
@@ -328,6 +329,20 @@ def test_model_never_sees_mcp_tools_outside_the_allowlist(deps):
     assert visible_mcp == allowed
     assert "slack_send_message" not in seen["tools"]
     assert "slack_search_public" not in seen["tools"]
+
+
+def test_run_agent_passes_the_stop_button_token_to_the_run():
+    token = CancellationToken()
+    token.cancel()
+    with (
+        agent_module.agent.override(model=FunctionModel(reply())),
+        pytest.raises(RunCancelled),
+    ):
+        asyncio.run(
+            agent_module.run_agent(
+                "hi", make_deps(channel_id="C123"), cancellation_token=token
+            )
+        )
 
 
 @patch("agent.agent.load_soul", return_value="## Goals\nShip")

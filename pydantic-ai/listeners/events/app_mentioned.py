@@ -1,13 +1,13 @@
 import asyncio
 from logging import Logger
 
-from slack_bolt import BoltContext, Say, SayStream, SetStatus
+from slack_bolt import BoltContext, Say, SayStream
 from slack_sdk import WebClient
 
 from agent import run_agent
 from agent.reply_deps import build_reply_deps
 from listeners.views.feedback_builder import build_feedback_blocks
-from thread_context import conversation_store
+from thread_context import conversation_store, run_store
 
 
 def handle_app_mentioned(
@@ -17,12 +17,14 @@ def handle_app_mentioned(
     logger: Logger,
     say: Say,
     say_stream: SayStream,
-    set_status: SetStatus,
 ):
     """Handle @mentions in channels."""
     if event.get("bot_id"):
         return
 
+    run = run_store.start(
+        context.channel_id, event.get("thread_ts") or event["ts"], event["ts"]
+    )
     try:
         channel_id = context.channel_id
         text = event.get("text", "")
@@ -38,21 +40,20 @@ def handle_app_mentioned(
             )
             return
 
-        set_status(
-            status="Thinking...",
-            loading_messages=[
-                "Teaching the hamsters to type faster…",
-                "Untangling the internet cables…",
-                "Consulting the office goldfish…",
-                "Polishing up the response just for you…",
-                "Convincing the AI to stop overthinking…",
-            ],
+        client.agents_sessions_setStatus(
+            channel_id=channel_id, thread_ts=thread_ts, status="processing"
         )
 
         history = conversation_store.get_history(channel_id, thread_ts, user_id)
 
         deps = build_reply_deps(client, context, event, is_private_reply=False)
-        result = asyncio.run(run_agent(cleaned_text, deps, message_history=history))
+        result = asyncio.run(
+            run_agent(
+                cleaned_text, deps, message_history=history, cancellation_token=run
+            )
+        )
+        if run.cancelled:
+            return
 
         streamer = say_stream()
         streamer.append(markdown_text=result.final_output)
@@ -62,8 +63,19 @@ def handle_app_mentioned(
         conversation_store.set_history(channel_id, thread_ts, user_id, result.messages)
 
     except Exception as e:
+        if run.cancelled:
+            return
         logger.exception("Failed to handle app mention")
-        say(
-            text=f":warning: Something went wrong! ({e})",
-            thread_ts=event.get("thread_ts") or event["ts"],
-        )
+        try:
+            say(
+                text=f":warning: Something went wrong! ({e})",
+                thread_ts=event.get("thread_ts") or event["ts"],
+            )
+        finally:
+            client.agents_sessions_setStatus(
+                channel_id=context.channel_id,
+                thread_ts=event.get("thread_ts") or event["ts"],
+                status="active",
+            )
+    finally:
+        run_store.finish(context.channel_id, event.get("thread_ts") or event["ts"], run)

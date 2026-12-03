@@ -1,7 +1,7 @@
 import os
 from dataclasses import dataclass
 
-from pydantic_ai import Agent, RunContext, capture_run_messages
+from pydantic_ai import Agent, CancellationToken, RunContext, capture_run_messages
 from pydantic_ai.capabilities import SelectModel
 from pydantic_ai.exceptions import UsageLimitExceeded
 from pydantic_ai.mcp import MCPToolset
@@ -277,7 +277,10 @@ def called_tool_names(messages: list[ModelMessage]) -> list[str]:
 
 
 async def run_agent(
-    text: str, deps: AgentDeps, message_history: list[ModelMessage] | None = None
+    text: str,
+    deps: AgentDeps,
+    message_history: list[ModelMessage] | None = None,
+    cancellation_token: CancellationToken | None = None,
 ) -> AgentResult:
     """Run the personal agent with runbook tools (bot token or MCP) or read-only MCP tools for brief.
 
@@ -293,6 +296,7 @@ async def run_agent(
                 message_history=message_history,
                 toolsets=toolsets(deps),
                 usage_limits=UsageLimits(request_limit=MAX_TURNS),
+                cancellation_token=cancellation_token,
             )
         except UsageLimitExceeded:
             return AgentResult(

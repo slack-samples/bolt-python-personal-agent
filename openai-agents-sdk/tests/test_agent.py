@@ -1,5 +1,6 @@
 import asyncio
 import importlib
+import threading
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
@@ -299,3 +300,21 @@ def test_run_agent_guest_dm_without_token_gets_no_soul_tools(run, mcp, openai):
         "list_runbooks",
         "read_runbook",
     ]
+
+
+@patch("agent.agent.AsyncOpenAI")
+@patch("agent.agent.Runner.run", new_callable=AsyncMock)
+def test_run_agent_hooks_the_stop_into_the_run(run, openai):
+    openai.return_value.__aenter__ = AsyncMock(return_value=Mock())
+    openai.return_value.__aexit__ = AsyncMock(return_value=False)
+    stopped = threading.Event()
+    asyncio.run(agent_module.run_agent([], make_deps(channel_id="C123"), stopped))
+    assert run.call_args.kwargs["hooks"].stopped is stopped
+
+
+def test_stop_hooks_raise_before_the_next_model_call_once_stopped():
+    stopped = threading.Event()
+    stopped.set()
+
+    with pytest.raises(RuntimeError, match="The run was stopped"):
+        asyncio.run(agent_module.StopHooks(stopped).on_llm_start(None, None, None, []))

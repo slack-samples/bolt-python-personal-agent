@@ -1,7 +1,10 @@
+import threading
+
 from agents import (
     Agent,
     OpenAIProvider,
     RunConfig,
+    RunHooks,
     Runner,
     RunResult,
     TResponseInputItem,
@@ -222,22 +225,42 @@ agent = Agent[AgentDeps](
 )
 
 
+class StopHooks(RunHooks[AgentDeps]):
+    def __init__(self, stopped: threading.Event):
+        self.stopped = stopped
+
+    async def on_llm_start(self, context, agent, system_prompt, input_items):
+        self._raise_if_stopped()
+
+    async def on_tool_start(self, context, agent, tool):
+        self._raise_if_stopped()
+
+    def _raise_if_stopped(self):
+        if self.stopped.is_set():
+            raise RuntimeError("The run was stopped")
+
+
 async def run_agent(
-    input_items: str | list[TResponseInputItem], deps: AgentDeps
+    input_items: str | list[TResponseInputItem],
+    deps: AgentDeps,
+    stopped: threading.Event | None = None,
 ) -> RunResult:
     """Run the personal agent with runbook tools (bot token or MCP) or read-only MCP tools for brief.
 
     Tool and token selection depends on the requester, where the reply lands, and whether it's a brief.
     Privacy wins: user tokens attach only to replies only that user sees.
     """
-    result = await run_with_tools(input_items, deps)
+    hooks = StopHooks(stopped) if stopped else None
+    result = await run_with_tools(input_items, deps, hooks)
     if not result.final_output:
         result.final_output = ERROR_REPLY
     return result
 
 
 async def run_with_tools(
-    input_items: str | list[TResponseInputItem], deps: AgentDeps
+    input_items: str | list[TResponseInputItem],
+    deps: AgentDeps,
+    hooks: StopHooks | None = None,
 ) -> RunResult:
     async with AsyncOpenAI() as openai_client:
         run_config = RunConfig(
@@ -252,6 +275,7 @@ async def run_with_tools(
                 max_turns=MAX_TURNS,
                 error_handlers=ERROR_HANDLERS,
                 run_config=run_config,
+                hooks=hooks,
             )
 
         mcp_server = MCPServerStreamableHttp(
@@ -275,4 +299,5 @@ async def run_with_tools(
                 max_turns=MAX_TURNS,
                 error_handlers=ERROR_HANDLERS,
                 run_config=run_config,
+                hooks=hooks,
             )

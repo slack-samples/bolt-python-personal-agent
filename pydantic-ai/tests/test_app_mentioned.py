@@ -40,7 +40,6 @@ def test_mention_runs_the_agent_without_a_user_token(run_agent):
         logger=test_logger,
         say=Mock(),
         say_stream=say_stream,
-        set_status=Mock(),
     )
 
     agent_input, deps = run_agent.call_args.args
@@ -69,7 +68,6 @@ def test_owner_mention_in_channel_uses_no_token(run_agent, monkeypatch):
         logger=test_logger,
         say=Mock(),
         say_stream=Mock(),
-        set_status=Mock(),
     )
 
     _, deps = run_agent.call_args.args
@@ -95,7 +93,6 @@ def mention(context, text="<@B123> any update?"):
         logger=test_logger,
         say=Mock(),
         say_stream=Mock(),
-        set_status=Mock(),
     )
 
 
@@ -133,7 +130,6 @@ def test_mention_from_a_bot_is_ignored(run_agent):
         logger=test_logger,
         say=say,
         say_stream=say_stream,
-        set_status=Mock(),
     )
 
     run_agent.assert_not_called()
@@ -157,8 +153,30 @@ def test_mention_strips_only_the_bot_mention(run_agent):
         logger=test_logger,
         say=Mock(),
         say_stream=Mock(),
-        set_status=Mock(),
     )
 
     agent_input, _ = run_agent.call_args.args
     assert agent_input == "ask <@U456> about X"
+
+
+@patch("listeners.events.app_mentioned.run_agent", new_callable=AsyncMock)
+def test_mention_error_warns_and_leaves_processing(run_agent):
+    run_agent.side_effect = Exception("test exception")
+    client = Mock(WebClient)
+    say = Mock()
+
+    handle_app_mentioned(
+        client=client,
+        context=mention_context("U123"),
+        event={"text": "<@B123> hello", "ts": "t1"},
+        logger=test_logger,
+        say=say,
+        say_stream=Mock(),
+    )
+
+    say.assert_called_once()
+    statuses = client.agents_sessions_setStatus.call_args_list
+    assert [status.kwargs for status in statuses] == [
+        {"channel_id": "C123", "thread_ts": "t1", "status": "processing"},
+        {"channel_id": "C123", "thread_ts": "t1", "status": "active"},
+    ]

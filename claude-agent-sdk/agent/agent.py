@@ -1,3 +1,5 @@
+import asyncio
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,6 +25,8 @@ from agent.tools import (
     read_runbook,
     update_soul,
 )
+
+logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """\
 You are the personal agent of a person in Slack, their owner. You speak for them, shaped \
@@ -282,12 +286,16 @@ async def run_agent(
     deps: AgentDeps,
     session_id: str | None = None,
     persist_session: bool = True,
+    stopped: asyncio.Event | None = None,
 ) -> AgentResult:
     """Run the personal agent with runbook tools (bot token or MCP) or read-only MCP tools for brief.
 
     Tool and token selection depends on the requester, where the reply lands, and whether it's a brief.
     Privacy wins: user tokens attach only to replies only that user sees.
     """
+    if stopped is not None and stopped.is_set():
+        return AgentResult("", session_id, [])
+
     agent_deps_var.set(deps)
     options = build_options(deps, session_id, persist_session)
 
@@ -295,15 +303,20 @@ async def run_agent(
     result: ResultMessage | None = None
     async with ClaudeSDKClient(options) as client:
         await client.query(text)
-        async for message in client.receive_response():
-            if isinstance(message, AssistantMessage):
-                tool_names += [
-                    block.name
-                    for block in message.content
-                    if isinstance(block, ToolUseBlock)
-                ]
-            if isinstance(message, ResultMessage):
-                result = message
+        interrupt = asyncio.create_task(_interrupt_when_stopped(client, stopped))
+
+        try:
+            async for message in client.receive_response():
+                if isinstance(message, AssistantMessage):
+                    tool_names += [
+                        block.name
+                        for block in message.content
+                        if isinstance(block, ToolUseBlock)
+                    ]
+                if isinstance(message, ResultMessage):
+                    result = message
+        finally:
+            interrupt.cancel()
 
     if result is None:
         raise RuntimeError("The agent stopped without a result.")
@@ -312,3 +325,15 @@ async def run_agent(
     if result.subtype != "success" or not result.result:
         return AgentResult(ERROR_REPLY, result.session_id, tool_names)
     return AgentResult(result.result, result.session_id, tool_names)
+
+
+async def _interrupt_when_stopped(
+    client: ClaudeSDKClient, stopped: asyncio.Event | None
+) -> None:
+    if stopped is None:
+        return
+    await stopped.wait()
+    try:
+        await client.interrupt()
+    except Exception:
+        logger.exception("Failed to interrupt the run")

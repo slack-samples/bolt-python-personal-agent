@@ -1,3 +1,4 @@
+import asyncio
 import importlib
 import json
 from pathlib import Path
@@ -429,3 +430,42 @@ async def test_run_agent_replies_with_an_error_when_the_output_is_empty():
 async def test_run_agent_raises_without_a_result():
     with pytest.raises(RuntimeError):
         await run_with(make_deps(), messages=[])
+
+
+@pytest.mark.asyncio
+async def test_run_agent_skips_the_run_when_already_stopped():
+    stopped = asyncio.Event()
+    stopped.set()
+
+    with patch("agent.agent.ClaudeSDKClient") as sdk_client:
+        result = await agent_module.run_agent(
+            "hi", make_deps(), session_id="session-1", stopped=stopped
+        )
+
+    assert result == agent_module.AgentResult("", "session-1", [])
+    sdk_client.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_run_agent_stops_watching_for_the_stop_once_the_run_finishes():
+    client = fake_sdk_client([result_message()])
+    client.interrupt = AsyncMock()
+    stopped = asyncio.Event()
+
+    with patch("agent.agent.ClaudeSDKClient", return_value=client):
+        await agent_module.run_agent("hi", make_deps(), stopped=stopped)
+    stopped.set()
+    await asyncio.sleep(0)
+
+    client.interrupt.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_interrupt_when_stopped_interrupts_the_run():
+    client = Mock(interrupt=AsyncMock())
+    stopped = asyncio.Event()
+    stopped.set()
+
+    await agent_module._interrupt_when_stopped(client, stopped)
+
+    client.interrupt.assert_awaited_once()
