@@ -8,6 +8,7 @@ from slack_sdk.web.async_client import AsyncWebClient
 from agent.agent import AgentResult
 from listeners.events.agent_session_stopped import handle_agent_session_stopped
 from listeners.events.app_mentioned import handle_app_mentioned
+from listeners.events.message import handle_message
 from thread_context import run_store
 
 test_logger = logging.getLogger(__name__)
@@ -66,6 +67,43 @@ class TestAgentSessionStopped:
                 client=self.fake_client,
                 context=context,
                 event={"channel": "C123", "text": "<@UBOT> hello", "ts": "1.0"},
+                logger=test_logger,
+                say=say,
+                say_stream=say_stream,
+            )
+
+        say.assert_not_called()
+        say_stream.assert_not_called()
+        self.fake_client.chat_postMessage.assert_called_once()
+        assert fake_run_agent.call_args.kwargs["stopped"].is_set()
+
+    @pytest.mark.asyncio
+    async def test_a_stopped_dm_reply_posts_nothing_more(self):
+        async def stop_mid_run(*_args, **_kwargs):
+            await self.stop()
+            return AgentResult("Done.", "session-1", [])
+
+        context = Mock(AsyncBoltContext)
+        context.channel_id = "C123"
+        context.user_id = "U123"
+        context.user_token = None
+        context.bot_user_id = "UBOT"
+        say = AsyncMock()
+        say_stream = AsyncMock()
+
+        with patch(
+            "listeners.events.message.run_agent",
+            AsyncMock(side_effect=stop_mid_run),
+        ) as fake_run_agent:
+            await handle_message(
+                client=self.fake_client,
+                context=context,
+                event={
+                    "channel": "C123",
+                    "channel_type": "im",
+                    "text": "hello",
+                    "ts": "1.0",
+                },
                 logger=test_logger,
                 say=say,
                 say_stream=say_stream,

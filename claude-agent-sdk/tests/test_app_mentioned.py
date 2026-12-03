@@ -142,3 +142,32 @@ async def test_mention_strips_only_the_bot_mention(run_agent):
 
     agent_input, _ = run_agent.call_args.args
     assert agent_input == "ask <@U456> about X"
+
+
+@pytest.mark.asyncio
+@patch("listeners.events.app_mentioned.run_agent", new_callable=AsyncMock)
+async def test_mention_error_warns_and_leaves_processing(run_agent):
+    run_agent.side_effect = Exception("test exception")
+    context = Mock(AsyncBoltContext)
+    context.channel_id = "C123"
+    context.user_id = "U123"
+    context.user_token = None
+    context.bot_user_id = "B123"
+    client = Mock(AsyncWebClient)
+    say = AsyncMock()
+
+    await handle_app_mentioned(
+        client=client,
+        context=context,
+        event={"text": "<@B123> hello", "ts": "t1"},
+        logger=test_logger,
+        say=say,
+        say_stream=AsyncMock(return_value=make_streamer()),
+    )
+
+    say.assert_awaited_once()
+    statuses = client.agents_sessions_setStatus.call_args_list
+    assert [status.kwargs for status in statuses] == [
+        {"channel_id": "C123", "thread_ts": "t1", "status": "processing"},
+        {"channel_id": "C123", "thread_ts": "t1", "status": "active"},
+    ]

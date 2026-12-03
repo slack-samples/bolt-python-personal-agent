@@ -159,3 +159,26 @@ def test_mention_strips_only_the_bot_mention(run_agent):
 
     agent_input, _ = run_agent.call_args.args
     assert agent_input == "ask <@U456> about X"
+
+
+@patch("listeners.events.app_mentioned.run_agent", new_callable=AsyncMock)
+def test_mention_error_warns_and_leaves_processing(run_agent):
+    run_agent.side_effect = Exception("test exception")
+    client = Mock(WebClient)
+    say = Mock()
+
+    handle_app_mentioned(
+        client=client,
+        context=mention_context("U123"),
+        event={"text": "<@B123> hello", "ts": "t1"},
+        logger=test_logger,
+        say=say,
+        say_stream=Mock(),
+    )
+
+    say.assert_called_once()
+    statuses = client.agents_sessions_setStatus.call_args_list
+    assert [status.kwargs for status in statuses] == [
+        {"channel_id": "C123", "thread_ts": "t1", "status": "processing"},
+        {"channel_id": "C123", "thread_ts": "t1", "status": "active"},
+    ]
