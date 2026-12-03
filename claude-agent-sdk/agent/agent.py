@@ -292,7 +292,6 @@ async def run_agent(
 
     Tool and token selection depends on the requester, where the reply lands, and whether it's a brief.
     Privacy wins: user tokens attach only to replies only that user sees.
-    The stop button sets `stopped`, which interrupts the run.
     """
     if stopped is not None and stopped.is_set():
         return AgentResult("", session_id, [])
