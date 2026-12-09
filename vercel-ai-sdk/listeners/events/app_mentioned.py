@@ -61,9 +61,12 @@ async def handle_app_mentioned(
         feedback_blocks = build_feedback_blocks()
         await streamer.stop(blocks=feedback_blocks)
 
-        await conversation_store.set_history(
-            channel_id, thread_ts, user_id, result.messages
-        )
+        try:
+            await conversation_store.set_history(
+                channel_id, thread_ts, user_id, result.messages
+            )
+        except Exception:
+            logger.exception("Failed to save the conversation history")
 
     except Exception as e:
         if await is_stopped():

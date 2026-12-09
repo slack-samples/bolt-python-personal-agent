@@ -16,6 +16,7 @@ from agent.soul import (
     load_template,
     save_soul,
 )
+from agent.soul import soul_store as pick_soul_store
 from agent.tools.update_soul import update_soul
 from tests.helpers import invoke, make_deps
 
@@ -175,7 +176,7 @@ async def test_update_soul_writes_for_owner_in_dm(soul_path):
 
 async def test_update_soul_writes_to_the_blob_store(monkeypatch):
     blob = FakeBlob()
-    monkeypatch.setattr(agent.soul, "soul_store", BlobSoulStore(blob))
+    monkeypatch.setattr(agent.soul, "soul_store", lambda: BlobSoulStore(blob))
     deps = make_deps(is_owner=True, is_private_reply=True)
 
     result = await invoke(update_soul, deps, markdown="# Soul\n## Goals\nBlob")
@@ -189,10 +190,20 @@ async def test_update_soul_writes_to_the_blob_store(monkeypatch):
     [PermissionError("read-only file system"), BlobError("store unavailable")],
 )
 async def test_update_soul_reports_a_failed_save(monkeypatch, error):
-    monkeypatch.setattr(agent.soul, "soul_store", FailingStore(error))
+    monkeypatch.setattr(agent.soul, "soul_store", lambda: FailingStore(error))
     deps = make_deps(is_owner=True, is_private_reply=True)
 
     result = await invoke(update_soul, deps, markdown="# Soul\n## Goals\nShip it")
 
     assert result == f"Could not save your soul: {error}"
     assert result != "Saved your soul."
+
+
+def test_picks_the_blob_store_from_the_environment_at_call_time(monkeypatch):
+    monkeypatch.delenv("BLOB_READ_WRITE_TOKEN", raising=False)
+    monkeypatch.delenv("BLOB_STORE_ID", raising=False)
+    assert isinstance(pick_soul_store(), FileSoulStore)
+
+    monkeypatch.setenv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test")
+
+    assert isinstance(pick_soul_store(), BlobSoulStore)

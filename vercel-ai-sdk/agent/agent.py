@@ -1,3 +1,5 @@
+import dataclasses
+import functools
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -7,7 +9,7 @@ import ai
 from agent.access import owner_user_id, reply_user_token
 from agent.context import agent_deps_var
 from agent.deps import AgentDeps
-from agent.slack_mcp import slack_mcp_tools
+from agent.slack_mcp import allowed_slack_mcp_tools_as_user
 from agent.soul import is_template, load_soul
 from agent.tools import (
     add_emoji_reaction,
@@ -144,6 +146,10 @@ class OutOfTurns(Exception):
     pass
 
 
+class PersonalAgent(ai.Agent):
+    LOOP_BUFFER = 0
+
+
 def owner_private(deps: AgentDeps) -> bool:
     return deps.is_owner and deps.is_private_reply
 
@@ -229,15 +235,19 @@ async def agent_tools(deps: AgentDeps) -> list:
         logger.info("Slack MCP Server disabled (no user token for this reply)")
         return local_tools(deps)
     logger.info("Slack MCP Server enabled (private reply with a user token)")
-    return [*mcp_local_tools(deps), *await slack_mcp_tools(token, mcp_tool_names(deps))]
+    return [
+        *mcp_local_tools(deps),
+        *await allowed_slack_mcp_tools_as_user(token, mcp_tool_names(deps)),
+    ]
 
 
 def called_tool_names(messages: list[ai.messages.Message]) -> list[str]:
     return [part.tool_name for message in messages for part in message.tool_calls]
 
 
-def answered(messages: list[ai.messages.Message]) -> list[ai.messages.Message]:
-    """The messages up to the last one that leaves no tool call unanswered."""
+def through_last_answered_step(
+    messages: list[ai.messages.Message],
+) -> list[ai.messages.Message]:
     pending: set[str] = set()
     end = 0
     for index, message in enumerate(messages):
@@ -249,17 +259,28 @@ def answered(messages: list[ai.messages.Message]) -> list[ai.messages.Message]:
     return messages[:end]
 
 
+def stop_before_tools(tools: list, is_stopped: Callable[[], Awaitable[bool]]) -> list:
+    return [stop_before_tool(tool, is_stopped) for tool in tools]
+
+
+def stop_before_tool(tool, is_stopped: Callable[[], Awaitable[bool]]):
+    run_tool = tool.fn
+
+    @functools.wraps(run_tool)
+    async def run_unless_stopped(*args, **kwargs):
+        if await is_stopped():
+            raise RuntimeError("The run was stopped")
+        return await run_tool(*args, **kwargs)
+
+    return dataclasses.replace(tool, fn=run_unless_stopped)
+
+
 async def run_agent(
     text: str,
     deps: AgentDeps,
     message_history: list[ai.messages.Message] | None = None,
     is_stopped: Callable[[], Awaitable[bool]] | None = None,
 ) -> AgentResult:
-    """Run the personal agent with runbook tools (bot token or MCP) or read-only MCP tools for brief.
-
-    Tool and token selection depends on the requester, where the reply lands, and whether it's a brief.
-    Privacy wins: user tokens attach only to replies only that user sees.
-    """
     agent_deps_var.set(deps)
     history = list(message_history or [])
     messages = [
@@ -270,7 +291,10 @@ async def run_agent(
     steps = 0
     stream = None
     try:
-        async with ai.Agent(tools=await agent_tools(deps)).run(
+        tools = await agent_tools(deps)
+        if is_stopped:
+            tools = stop_before_tools(tools, is_stopped)
+        async with PersonalAgent(tools=tools).run(
             ai.get_model(MODEL), messages
         ) as stream:
             async for event in stream:
@@ -282,7 +306,7 @@ async def run_agent(
                 if steps > MAX_TURNS:
                     raise OutOfTurns
     except ExceptionGroup as group:
-        failure = only_error(group)
+        failure = unwrap_single_errors(group)
     except OutOfTurns:
         return out_of_turns(stream, history)
     else:
@@ -299,7 +323,7 @@ async def run_agent(
 
 
 def out_of_turns(stream, history: list[ai.messages.Message]) -> AgentResult:
-    conversation = answered(conversation_messages(stream))
+    conversation = through_last_answered_step(conversation_messages(stream))
     return AgentResult(
         MAX_TURNS_REPLY,
         [*conversation, ai.assistant_message(MAX_TURNS_REPLY)],
@@ -313,8 +337,7 @@ def conversation_messages(stream) -> list[ai.messages.Message]:
     return [message for message in stream.messages if message.role != "system"]
 
 
-def only_error(error: BaseException) -> BaseException:
-    """The error inside groups that hold just one, matching how the AI SDK unwraps its own."""
+def unwrap_single_errors(error: BaseException) -> BaseException:
     while isinstance(error, BaseExceptionGroup) and len(error.exceptions) == 1:
         error = error.exceptions[0]
     return error

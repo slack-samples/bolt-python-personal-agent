@@ -73,23 +73,23 @@ class TestConversationStore:
         assert await store.get_history("C1", "T1", "U1") == first
         assert await store.get_history("C1", "T1", "U2") == second
 
-    async def test_has_thread_true_for_any_user(self):
+    async def test_has_any_conversation_true_for_any_user(self):
         store = ConversationStore(cache=AsyncInMemoryCache())
 
-        assert await store.has_thread("C1", "T1") is False
+        assert await store.has_any_conversation("C1", "T1") is False
 
         await store.set_history("C1", "T1", "U1", [ai.user_message("hello")])
 
-        assert await store.has_thread("C1", "T1") is True
-        assert await store.has_thread("C1", "T2") is False
-        assert await store.has_thread("C2", "T1") is False
+        assert await store.has_any_conversation("C1", "T1") is True
+        assert await store.has_any_conversation("C1", "T2") is False
+        assert await store.has_any_conversation("C2", "T1") is False
 
-    async def test_has_thread_ignores_a_marker_that_is_not_true(self):
+    async def test_has_any_conversation_ignores_a_marker_that_is_not_true(self):
         cache = AsyncInMemoryCache()
         await cache.set("thread:C1:T1", "yes")
         store = ConversationStore(cache=cache)
 
-        assert await store.has_thread("C1", "T1") is False
+        assert await store.has_any_conversation("C1", "T1") is False
 
     async def test_expired_history_is_gone(self):
         store = ConversationStore(cache=AsyncInMemoryCache(), ttl_seconds=0)
@@ -98,7 +98,7 @@ class TestConversationStore:
         await asyncio.sleep(0.01)
 
         assert await store.get_history("C1", "T1", "U1") is None
-        assert await store.has_thread("C1", "T1") is False
+        assert await store.has_any_conversation("C1", "T1") is False
 
     async def test_passes_ttl_to_history_and_thread_marker(self):
         cache = mock_cache()

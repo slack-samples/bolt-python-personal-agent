@@ -158,6 +158,36 @@ class TestAgentSessionStopped:
         self.say_stream.assert_not_called()
         assert await conversation_store.get_history("C123", "1.0", "U123") is None
 
+    async def test_a_mention_finishing_after_the_stop_posts_and_saves_nothing(self):
+        async def finish_after_stop(*_args, **_kwargs):
+            await self.stop()
+            return AgentResult("Late reply", [], [])
+
+        with (
+            patch(
+                "listeners.events.app_mentioned.run_agent",
+                AsyncMock(side_effect=finish_after_stop),
+            ),
+            patch.object(
+                conversation_store,
+                "set_history",
+                AsyncMock(wraps=conversation_store.set_history),
+            ) as set_history,
+        ):
+            await handle_app_mentioned(
+                client=self.fake_client,
+                context=self.context,
+                event={"channel": "C123", "text": "<@UBOT> hello", "ts": "1.0"},
+                logger=test_logger,
+                say=self.say,
+                say_stream=self.say_stream,
+            )
+
+        self.say.assert_not_called()
+        self.say_stream.assert_not_called()
+        set_history.assert_not_called()
+        assert await conversation_store.get_history("C123", "1.0", "U123") is None
+
     async def test_a_message_after_the_stop_starts_fresh(self):
         await self.stop(event_ts="3.0")
 

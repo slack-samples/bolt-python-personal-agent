@@ -108,7 +108,7 @@ async def test_mention_resumes_only_the_requesters_history(run_agent):
 async def test_mention_engages_the_thread(run_agent):
     await mention(mention_context(), {"text": "<@B123> hi", "ts": "t1"})
 
-    assert await conversation_store.has_thread("C123", "t1") is True
+    assert await conversation_store.has_any_conversation("C123", "t1") is True
 
 
 async def test_mention_from_a_bot_is_ignored(run_agent):
@@ -178,3 +178,26 @@ async def test_mention_error_warns_and_leaves_processing(run_agent):
         call(channel_id="C123", thread_ts="t1", status="processing"),
         call(channel_id="C123", thread_ts="t1", status="active"),
     ]
+
+
+async def test_a_failed_history_save_is_logged_without_a_warning_reply(
+    run_agent, caplog
+):
+    say = AsyncMock()
+    say_stream = make_say_stream()
+
+    with patch.object(
+        conversation_store,
+        "set_history",
+        AsyncMock(side_effect=RuntimeError("cache down")),
+    ):
+        await mention(
+            mention_context(),
+            {"text": "<@B123> hi", "ts": "1700000000.000100"},
+            say=say,
+            say_stream=say_stream,
+        )
+
+    say_stream.return_value.stop.assert_awaited_once()
+    say.assert_not_called()
+    assert "Failed to save the conversation history" in caplog.text

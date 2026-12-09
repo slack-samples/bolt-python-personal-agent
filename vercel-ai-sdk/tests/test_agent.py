@@ -1,3 +1,4 @@
+import asyncio
 import importlib
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, Mock, patch
@@ -13,7 +14,7 @@ from tests.helpers import make_deps
 agent_module = importlib.import_module("agent.agent")
 
 
-REAL_AGENT = ai.Agent
+REAL_AGENT = agent_module.PersonalAgent
 
 TEMPLATE_SOUL = load_template()
 ONBOARDING_LINE = "start the onboarding interview"
@@ -99,7 +100,7 @@ class Run:
         )
         with (
             patch("agent.agent.ai.get_model", return_value=self.model) as get_model,
-            patch("agent.agent.ai.Agent", side_effect=REAL_AGENT) as agent_class,
+            patch("agent.agent.PersonalAgent", side_effect=REAL_AGENT) as agent_class,
             patch("agent.slack_mcp.ai.mcp.get_http_tools", get_http_tools),
             soul(self.soul_text),
         ):
@@ -471,7 +472,10 @@ class TestRunAgent:
         deps = make_deps(channel_id="C123")
         run = Run(deps, *[emoji_call() for _ in range(4)], ai.assistant_message("x"))
 
-        stopped = await run()
+        with patch("agent.tools.emoji_reaction.random.random", return_value=0.5):
+            stopped = await run()
+
+        assert deps.client.reactions_add.await_count == 2
 
         assert stopped.final_output == agent_module.MAX_TURNS_REPLY
         assert stopped.tool_names == ["add_emoji_reaction", "add_emoji_reaction"]
@@ -493,6 +497,38 @@ class TestRunAgent:
         resumed = await Run(deps, message_history=stopped.messages, text="go on")()
 
         assert resumed.final_output == "done"
+
+    @pytest.mark.asyncio
+    async def test_does_not_run_a_tool_once_stopped(self):
+        deps = make_deps(channel_id="C123")
+        run = Run(deps, emoji_call(), ai.assistant_message("Done."))
+        is_stopped = AsyncMock(side_effect=[False, True, True])
+
+        with (
+            patch("agent.tools.emoji_reaction.random.random", return_value=0.5),
+            pytest.raises(RuntimeError, match="The run was stopped"),
+        ):
+            await run(is_stopped=is_stopped)
+
+        deps.client.reactions_add.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_runs_no_tools_past_the_cap_while_stop_checks_are_slow(
+        self, monkeypatch
+    ):
+        monkeypatch.setattr(agent_module, "MAX_TURNS", 2)
+        deps = make_deps(channel_id="C123")
+        run = Run(deps, *[emoji_call() for _ in range(6)], ai.assistant_message("x"))
+
+        async def slow_cache_read():
+            await asyncio.sleep(0.01)
+            return False
+
+        with patch("agent.tools.emoji_reaction.random.random", return_value=0.5):
+            result = await run(is_stopped=slow_cache_read)
+
+        assert result.final_output == agent_module.MAX_TURNS_REPLY
+        assert deps.client.reactions_add.await_count == 2
 
     @pytest.mark.asyncio
     async def test_max_turns_is_fifty(self):
@@ -519,7 +555,7 @@ class TestRunAgent:
         result = await run(is_stopped=is_stopped)
 
         assert result.final_output == "Done."
-        assert is_stopped.await_count == 2
+        assert is_stopped.await_count == 3
 
 
 class TestAnswered:
@@ -530,7 +566,7 @@ class TestAnswered:
             ai.assistant_message("Checking", call),
         ]
 
-        assert agent_module.answered(messages) == messages[:1]
+        assert agent_module.through_last_answered_step(messages) == messages[:1]
 
     def test_keeps_a_conversation_whose_tool_calls_are_answered(self):
         call = ai.testing.tool_call(add_emoji_reaction, emoji_name="tada")
@@ -545,7 +581,7 @@ class TestAnswered:
             ai.assistant_message("Done."),
         ]
 
-        assert agent_module.answered(messages) == messages
+        assert agent_module.through_last_answered_step(messages) == messages
 
 
 class TestRunAgentErrors:
@@ -572,7 +608,7 @@ class TestRunAgentErrors:
 
         with (
             patch(
-                "agent.agent.ai.Agent",
+                "agent.agent.PersonalAgent",
                 return_value=Mock(run=self.stream_that_raises(group)),
             ),
             patch("agent.agent.ai.get_model"),
@@ -591,7 +627,7 @@ class TestRunAgentErrors:
 
         with (
             patch(
-                "agent.agent.ai.Agent",
+                "agent.agent.PersonalAgent",
                 return_value=Mock(run=self.stream_that_raises(group)),
             ),
             patch("agent.agent.ai.get_model"),

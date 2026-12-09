@@ -58,7 +58,7 @@ async def should_reply(context: AsyncBoltContext, event: dict, is_dm: bool) -> b
     if mentions_bot(context, event):
         return False
     thread_ts = event.get("thread_ts")
-    return thread_ts is not None and await conversation_store.has_thread(
+    return thread_ts is not None and await conversation_store.has_any_conversation(
         context.channel_id, thread_ts
     )
 
@@ -131,9 +131,12 @@ async def reply_to_message(
         feedback_blocks = build_feedback_blocks()
         await streamer.stop(blocks=feedback_blocks)
 
-        await conversation_store.set_history(
-            channel_id, thread_ts, user_id, result.messages
-        )
+        try:
+            await conversation_store.set_history(
+                channel_id, thread_ts, user_id, result.messages
+            )
+        except Exception:
+            logger.exception("Failed to save the conversation history")
 
     except Exception as e:
         if await is_stopped():

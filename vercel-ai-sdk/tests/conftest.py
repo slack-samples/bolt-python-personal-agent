@@ -15,5 +15,5 @@ def isolated_caches(monkeypatch):
 @pytest.fixture(autouse=True)
 def soul_path(tmp_path, monkeypatch):
     path = tmp_path / "SOUL.md"
-    monkeypatch.setattr(agent.soul, "soul_store", FileSoulStore(path))
+    monkeypatch.setattr(agent.soul, "soul_store", lambda: FileSoulStore(path))
     return path

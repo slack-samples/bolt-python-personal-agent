@@ -19,8 +19,6 @@ class SoulStore(Protocol):
 
 
 class FileSoulStore:
-    """Keeps the soul in `SOUL.md` next to the app, for `slack run` and `python3 app.py`."""
-
     def __init__(self, path: Path = SOUL_PATH):
         self._path = path
 
@@ -35,8 +33,6 @@ class FileSoulStore:
 
 
 class BlobSoulStore:
-    """Keeps the soul in a private Vercel Blob, since Vercel Functions can't write to their own files."""
-
     def __init__(self, blob=vercel_blob):
         self._blob = blob
 
@@ -61,7 +57,8 @@ def has_blob_store(env: dict[str, str] | None = None) -> bool:
     return bool(env.get("BLOB_READ_WRITE_TOKEN") or env.get("BLOB_STORE_ID"))
 
 
-soul_store: SoulStore = BlobSoulStore() if has_blob_store() else FileSoulStore()
+def soul_store() -> SoulStore:
+    return BlobSoulStore() if has_blob_store() else FileSoulStore()
 
 
 def load_template() -> str:
@@ -72,13 +69,13 @@ def load_template() -> str:
 
 
 async def load_soul(store: SoulStore | None = None) -> str:
-    store = soul_store if store is None else store
+    store = soul_store() if store is None else store
     soul = await store.load()
     return load_template() if soul is None else soul
 
 
 async def save_soul(markdown: str, store: SoulStore | None = None) -> None:
-    store = soul_store if store is None else store
+    store = soul_store() if store is None else store
     await store.save(markdown)
 
 

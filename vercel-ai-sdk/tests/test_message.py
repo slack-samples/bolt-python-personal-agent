@@ -213,7 +213,7 @@ class TestMessage:
             call(channel_id="C123", thread_ts="t1", status="processing"),
         ]
         assert await conversation_store.get_history("C123", "t1", "U123") == messages
-        assert await conversation_store.has_thread("C123", "t1") is True
+        assert await conversation_store.has_any_conversation("C123", "t1") is True
 
     async def test_dm_error_warns_and_leaves_processing(self, run_agent):
         run_agent.side_effect = Exception("test exception")
@@ -436,3 +436,19 @@ class TestMessage:
         )
 
         run_agent.assert_not_called()
+
+    async def test_a_failed_history_save_is_logged_without_a_warning_reply(
+        self, run_agent, caplog
+    ):
+        with patch.object(
+            conversation_store,
+            "set_history",
+            AsyncMock(side_effect=RuntimeError("cache down")),
+        ):
+            await self.handle(
+                {"channel_type": "im", "text": "hi", "ts": "1700000000.000100"}
+            )
+
+        self.say_stream.return_value.stop.assert_awaited_once()
+        self.fake_say.assert_not_called()
+        assert "Failed to save the conversation history" in caplog.text

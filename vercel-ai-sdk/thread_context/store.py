@@ -4,11 +4,6 @@ from vercel.functions import AsyncRuntimeCache
 
 
 class ConversationStore:
-    """Conversation history keyed by channel, thread, and requester, in the Vercel Runtime Cache.
-
-    The cache can't be listed, so each write also sets a marker for the thread that `has_thread` reads.
-    """
-
     def __init__(self, cache: AsyncCache | None = None, ttl_seconds: int = 86400):
         if cache is None:
             cache = AsyncRuntimeCache(namespace="thread-context")
@@ -39,6 +34,5 @@ class ConversationStore:
             f"thread:{channel_id}:{thread_ts}", True, {"ttl": self._ttl_seconds}
         )
 
-    async def has_thread(self, channel_id: str, thread_ts: str) -> bool:
-        """Whether anyone has an unexpired conversation in the thread."""
+    async def has_any_conversation(self, channel_id: str, thread_ts: str) -> bool:
         return await self._cache.get(f"thread:{channel_id}:{thread_ts}") is True
