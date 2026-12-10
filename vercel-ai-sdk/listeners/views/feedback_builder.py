@@ -7,7 +7,6 @@ from slack_sdk.models.blocks import (
 
 
 def build_feedback_blocks() -> list[Block]:
-    """Build feedback blocks with thumbs up/down buttons."""
     return [
         ContextActionsBlock(
             elements=[

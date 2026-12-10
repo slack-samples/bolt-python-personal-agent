@@ -259,6 +259,11 @@ def through_last_answered_step(
     return messages[:end]
 
 
+class RunStopped(RuntimeError):
+    def __init__(self):
+        super().__init__("The run was stopped")
+
+
 def stop_before_tools(tools: list, is_stopped: Callable[[], Awaitable[bool]]) -> list:
     return [stop_before_tool(tool, is_stopped) for tool in tools]
 
@@ -269,7 +274,7 @@ def stop_before_tool(tool, is_stopped: Callable[[], Awaitable[bool]]):
     @functools.wraps(run_tool)
     async def run_unless_stopped(*args, **kwargs):
         if await is_stopped():
-            raise RuntimeError("The run was stopped")
+            raise RunStopped
         return await run_tool(*args, **kwargs)
 
     return dataclasses.replace(tool, fn=run_unless_stopped)
@@ -298,10 +303,14 @@ async def run_agent(
             ai.get_model(MODEL), messages
         ) as stream:
             async for event in stream:
+                if isinstance(event, ai.types.events.ToolCallResult) and isinstance(
+                    event.exception, RunStopped
+                ):
+                    raise event.exception
                 if not isinstance(event, ai.types.events.StreamStart):
                     continue
                 if is_stopped and await is_stopped():
-                    raise RuntimeError("The run was stopped")
+                    raise RunStopped
                 steps += 1
                 if steps > MAX_TURNS:
                     raise OutOfTurns

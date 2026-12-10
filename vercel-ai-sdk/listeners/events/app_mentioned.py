@@ -19,7 +19,6 @@ async def handle_app_mentioned(
     say: AsyncSay,
     say_stream: AsyncSayStream,
 ):
-    """Handle @mentions in channels."""
     if event.get("bot_id"):
         return
 

@@ -511,6 +511,7 @@ class TestRunAgent:
             await run(is_stopped=is_stopped)
 
         deps.client.reactions_add.assert_not_called()
+        assert len(run.model.calls) == 1
 
     @pytest.mark.asyncio
     async def test_runs_no_tools_past_the_cap_while_stop_checks_are_slow(

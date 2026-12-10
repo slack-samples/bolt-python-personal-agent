@@ -18,7 +18,6 @@ async def handle_brief(
     respond: AsyncRespond,
     logger: Logger,
 ) -> None:
-    """Handle /brief slash command (owner-only, requires MCP connection, read-only)."""
     try:
         user_id = command["user_id"]
         if not is_owner(user_id):

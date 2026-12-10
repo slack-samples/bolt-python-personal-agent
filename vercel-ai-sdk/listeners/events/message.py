@@ -23,10 +23,6 @@ async def handle_message(
     say: AsyncSay,
     say_stream: AsyncSayStream,
 ):
-    """Handle messages sent to the agent via DM or in threads the bot is part of.
-
-    The agent also learns from channel messages, adding anything they settle to runbooks.
-    """
     if event.get("bot_id"):
         return
 
