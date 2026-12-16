@@ -12,7 +12,6 @@ def build_app_home_view(
     soul_status: str | None = None,
     is_owner: bool = False,
 ) -> dict:
-    """Build App Home Block Kit view with MCP connection status and soul status for owner."""
     blocks = [
         {
             "type": "header",
