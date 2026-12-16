@@ -1,5 +1,6 @@
 import os
 from dataclasses import dataclass
+from logging import Logger
 
 from pydantic_ai import Agent, CancellationToken, RunContext, capture_run_messages
 from pydantic_ai.capabilities import SelectModel
@@ -217,6 +218,14 @@ def build_instructions(deps: AgentDeps) -> str:
     )
 
 
+MODEL_API_KEYS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY")
+
+NO_MODEL_API_KEY = (
+    "No AI provider configured. "
+    "Set ANTHROPIC_API_KEY or OPENAI_API_KEY in your environment."
+)
+
+
 def select_model(*, anthropic: str, openai: str) -> SelectModel:
     """Pick the model when a run starts, by which API key is set.
 
@@ -228,12 +237,14 @@ def select_model(*, anthropic: str, openai: str) -> SelectModel:
             return f"anthropic:{anthropic}"
         if os.environ.get("OPENAI_API_KEY"):
             return f"openai:{openai}"
-        raise RuntimeError(
-            "No AI provider configured. "
-            "Set ANTHROPIC_API_KEY or OPENAI_API_KEY in your environment."
-        )
+        raise RuntimeError(NO_MODEL_API_KEY)
 
     return SelectModel(selector)
+
+
+def warn_if_no_model_api_key(logger: Logger) -> None:
+    if not any(os.environ.get(name) for name in MODEL_API_KEYS):
+        logger.warning(NO_MODEL_API_KEY)
 
 
 agent = Agent(
