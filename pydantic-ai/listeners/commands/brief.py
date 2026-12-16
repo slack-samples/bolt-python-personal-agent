@@ -19,7 +19,6 @@ def handle_brief(
     respond,
     logger: Logger,
 ) -> None:
-    """Handle /brief slash command (owner-only, requires MCP connection, read-only)."""
     ack()
 
     try:
