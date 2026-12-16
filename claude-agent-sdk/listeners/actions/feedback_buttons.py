@@ -12,7 +12,6 @@ async def handle_feedback_button(
     context: AsyncBoltContext,
     logger: Logger,
 ):
-    """Handle thumbs up/down feedback on agent responses."""
     await ack()
 
     try:

@@ -20,7 +20,6 @@ async def handle_brief(
     respond: AsyncRespond,
     logger: Logger,
 ) -> None:
-    """Handle /brief slash command (owner-only, requires MCP connection, read-only)."""
     await ack()
 
     try:
