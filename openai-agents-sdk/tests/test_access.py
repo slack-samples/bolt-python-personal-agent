@@ -44,3 +44,9 @@ def test_no_warning_when_owner_set(monkeypatch, caplog):
     monkeypatch.setenv("OWNER_USER_ID", "U0WNER")
     warn_if_no_owner(logging.getLogger(__name__))
     assert caplog.text == ""
+
+
+def test_placeholder_owner_counts_as_no_owner(monkeypatch):
+    monkeypatch.setenv("OWNER_USER_ID", "YOUR_SLACK_USER_ID")
+    assert owner_user_id() is None
+    assert not is_owner("YOUR_SLACK_USER_ID")
