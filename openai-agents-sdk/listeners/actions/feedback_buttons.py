@@ -7,7 +7,6 @@ from slack_sdk import WebClient
 def handle_feedback_button(
     ack: Ack, body: dict, client: WebClient, context: BoltContext, logger: Logger
 ):
-    """Handle thumbs up/down feedback on agent responses."""
     ack()
 
     try:

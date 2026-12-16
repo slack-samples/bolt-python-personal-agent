@@ -12,7 +12,6 @@ def test_build_feedback_blocks():
 
 
 def test_build_app_home_view_default():
-    """Default args (Socket Mode) — shows disconnected status with learn-more link."""
     view = build_app_home_view()
 
     assert view["type"] == "home"
@@ -30,7 +29,6 @@ def test_build_app_home_view_default():
 
 
 def test_build_app_home_view_connect():
-    """install_url provided — shows disconnected status with install link."""
     view = build_app_home_view(install_url="https://example.com/slack/install")
 
     section_texts = [
@@ -42,7 +40,6 @@ def test_build_app_home_view_connect():
 
 
 def test_build_app_home_view_connected():
-    """is_connected=True — shows connected status."""
     view = build_app_home_view(is_connected=True)
 
     section_texts = [
@@ -53,7 +50,6 @@ def test_build_app_home_view_connected():
 
 
 def test_build_app_home_view_soul_status_template():
-    """soul_status='template' — shows setup prompt."""
     view = build_app_home_view(soul_status="template")
 
     section_texts = [
@@ -66,7 +62,6 @@ def test_build_app_home_view_soul_status_template():
 
 
 def test_build_app_home_view_soul_status_personalized():
-    """soul_status='personalized' — shows personalized status."""
     view = build_app_home_view(soul_status="personalized")
 
     section_texts = [
@@ -79,7 +74,6 @@ def test_build_app_home_view_soul_status_personalized():
 
 
 def test_build_app_home_view_soul_status_none():
-    """soul_status=None — no soul status section."""
     view = build_app_home_view(soul_status=None)
 
     section_texts = [
