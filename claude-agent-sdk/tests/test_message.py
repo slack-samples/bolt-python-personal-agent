@@ -5,7 +5,7 @@ import pytest
 from slack_bolt.context.async_context import AsyncBoltContext
 from slack_sdk.web.async_client import AsyncWebClient
 
-from agent.agent import AgentResult
+from agent.agent import ERROR_REPLY, AgentResult
 from listeners.events.message import handle_message
 from thread_context.store import SessionStore
 
@@ -229,7 +229,7 @@ class TestMessage:
 
         await self.handle({"channel_type": "im", "text": "What's new?", "ts": "t1"})
 
-        self.fake_say.assert_awaited_once()
+        self.fake_say.assert_awaited_once_with(text=ERROR_REPLY, thread_ts="t1")
         statuses = self.fake_client.agents_sessions_setStatus.call_args_list
         assert [status.kwargs for status in statuses] == [
             {"channel_id": "C123", "thread_ts": "t1", "status": "processing"},

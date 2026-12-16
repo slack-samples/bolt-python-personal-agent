@@ -10,8 +10,8 @@ def build_app_home_view(
     install_url: str | None = None,
     is_connected: bool = False,
     soul_status: str | None = None,
+    is_owner: bool = False,
 ) -> dict:
-    """Build App Home Block Kit view with MCP connection status and soul status for owner."""
     blocks = [
         {
             "type": "header",
@@ -30,8 +30,27 @@ def build_app_home_view(
                 ),
             },
         },
-        {"type": "divider"},
+        {
+            "type": "section",
+            "text": {
+                "type": "mrkdwn",
+                "text": ":speech_balloon: *DM me or mention me in a channel to get started.*",
+            },
+        },
     ]
+
+    if is_owner:
+        blocks.append(
+            {
+                "type": "section",
+                "text": {
+                    "type": "mrkdwn",
+                    "text": ":clipboard: *Run `/brief`* to see what needs your attention.",
+                },
+            }
+        )
+
+    blocks.append({"type": "divider"})
 
     if soul_status == "template":
         blocks.append(

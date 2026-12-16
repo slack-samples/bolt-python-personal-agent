@@ -12,7 +12,6 @@ def test_build_feedback_blocks():
 
 
 def test_build_app_home_view_default():
-    """Default args (Socket Mode) — shows disconnected status with learn-more link."""
     view = build_app_home_view()
 
     assert view["type"] == "home"
@@ -30,7 +29,6 @@ def test_build_app_home_view_default():
 
 
 def test_build_app_home_view_connect():
-    """install_url provided — shows disconnected status with install link."""
     view = build_app_home_view(install_url="https://example.com/slack/install")
 
     section_texts = [
@@ -42,7 +40,6 @@ def test_build_app_home_view_connect():
 
 
 def test_build_app_home_view_connected():
-    """is_connected=True — shows connected status."""
     view = build_app_home_view(is_connected=True)
 
     section_texts = [
@@ -53,7 +50,6 @@ def test_build_app_home_view_connected():
 
 
 def test_build_app_home_view_soul_status_template():
-    """soul_status='template' — shows setup prompt."""
     view = build_app_home_view(soul_status="template")
 
     section_texts = [
@@ -66,7 +62,6 @@ def test_build_app_home_view_soul_status_template():
 
 
 def test_build_app_home_view_soul_status_personalized():
-    """soul_status='personalized' — shows personalized status."""
     view = build_app_home_view(soul_status="personalized")
 
     section_texts = [
@@ -79,7 +74,6 @@ def test_build_app_home_view_soul_status_personalized():
 
 
 def test_build_app_home_view_soul_status_none():
-    """soul_status=None — no soul status section."""
     view = build_app_home_view(soul_status=None)
 
     section_texts = [
@@ -106,3 +100,25 @@ def test_build_app_home_view_scopes_mcp_to_dms():
     ):
         mcp_context = next(t for t in context_texts(view) if "Slack MCP Server" in t)
         assert "only in your DMs with the agent" in mcp_context
+
+
+def home_section_texts(view):
+    return [b["text"]["text"] for b in view["blocks"] if b["type"] == "section"]
+
+
+def test_build_app_home_view_says_how_to_get_started():
+    for view in [build_app_home_view(), build_app_home_view(is_owner=True)]:
+        assert any(
+            "DM me or mention me in a channel to get started" in text
+            for text in home_section_texts(view)
+        )
+
+
+def test_build_app_home_view_shows_brief_hint_to_owner_only():
+    assert any(
+        "/brief" in text
+        for text in home_section_texts(build_app_home_view(is_owner=True))
+    )
+    assert not any(
+        "/brief" in text for text in home_section_texts(build_app_home_view())
+    )

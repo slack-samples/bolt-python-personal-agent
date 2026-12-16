@@ -42,7 +42,6 @@ GUEST_PROMPTS = [
 async def handle_app_home_opened(
     client: AsyncWebClient, event: dict, context: AsyncBoltContext, logger: Logger
 ):
-    """Publish App Home view with MCP connection status and soul status for owner, or suggested prompts for the Messages tab."""
     try:
         user_id = context.user_id
         user_is_owner = is_owner(user_id)
@@ -68,6 +67,7 @@ async def handle_app_home_opened(
             install_url=None if is_connected else url,
             is_connected=is_connected,
             soul_status=soul_status,
+            is_owner=user_is_owner,
         )
         await client.views_publish(user_id=user_id, view=view)
     except Exception:

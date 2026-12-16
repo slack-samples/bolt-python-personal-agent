@@ -74,4 +74,17 @@ The agent's voice and answers are shaped by a `SOUL.md` file that the owner (set
 
 With the bot token, the agent lists, reads, and creates runbooks. When you connect the [Slack MCP Server](https://github.com/slackapi/slack-mcp-server) from the Home tab, the agent works with runbooks as you instead, which can also update existing runbooks. When the agent changes a runbook, it tells you with an ephemeral message only you can see.
 
+## Using the App
+
+Once the agent is running, there are several ways to interact:
+
+* **App Home** — Open the agent in Slack and click the _Home_ tab to see a welcome message, the Slack MCP Server status, and, for the owner, whether `SOUL.md` is set up.
+* **Direct Messages** — Open a DM with the agent. Pick a suggested prompt or type your own message, and the agent replies to every message in a thread. The owner and guests see different suggested prompts.
+* **Channel @mentions** — Invite the agent to a channel by typing `/invite @agent-name`, then @mention it with your message. It responds in a thread so the channel stays clean. Anyone can @mention it to start their own conversation.
+* **Threads the agent is in** — Once the agent has replied in a channel thread, it replies to anyone's follow-ups in that thread without an @mention, for 24 hours after the last reply. Each person keeps their own conversation context.
+* **Channel messages** — The agent reads other messages in channels it's a member of and learns from them without replying. When a message settles something worth keeping, the agent adds it to a runbook and sends the author an ephemeral note with the link.
+* **Assistant Panel** — Click _Add Agent_ in the top-right corner of Slack, select the agent, and pick a suggested prompt or type a message.
+* **Stop button** — While the agent is thinking, click the stop button on its loading indicator. The agent stops the run, posts _Stopped._ in the thread, and sends no reply.
+* **`/brief`** — Only the owner can run `/brief`, and it needs the Slack MCP Server connected from the Home tab. The agent searches recent mentions and requests and replies with an ephemeral brief only the owner can see. Anyone else gets a note that the command is for the owner.
+
 For full setup instructions, pick a framework above and follow the README in that directory.

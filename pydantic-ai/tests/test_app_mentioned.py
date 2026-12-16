@@ -6,8 +6,8 @@ from pydantic_ai.messages import ModelRequest, UserPromptPart
 from slack_bolt import BoltContext
 from slack_sdk import WebClient
 
-from agent.agent import AgentResult
-from listeners.events.app_mentioned import handle_app_mentioned
+from agent.agent import ERROR_REPLY, AgentResult
+from listeners.events.app_mentioned import GREETING, handle_app_mentioned
 from thread_context.store import ConversationStore
 
 test_logger = logging.getLogger(__name__)
@@ -174,9 +174,31 @@ def test_mention_error_warns_and_leaves_processing(run_agent):
         say_stream=Mock(),
     )
 
-    say.assert_called_once()
+    say.assert_called_once_with(text=ERROR_REPLY, thread_ts="t1")
     statuses = client.agents_sessions_setStatus.call_args_list
     assert [status.kwargs for status in statuses] == [
         {"channel_id": "C123", "thread_ts": "t1", "status": "processing"},
         {"channel_id": "C123", "thread_ts": "t1", "status": "active"},
+    ]
+
+
+@patch("listeners.events.app_mentioned.run_agent", new_callable=AsyncMock)
+def test_empty_mention_greets_and_engages_the_thread(run_agent, fresh_store):
+    say = Mock()
+    handle_app_mentioned(
+        client=Mock(WebClient),
+        context=mention_context("U123"),
+        event={"text": "<@B123>", "ts": "t1"},
+        logger=test_logger,
+        say=say,
+        say_stream=Mock(),
+    )
+
+    run_agent.assert_not_called()
+    say.assert_called_once_with(text=GREETING, thread_ts="t1")
+    assert fresh_store.has_thread("C123", "t1") is True
+    history = fresh_store.get_history("C123", "t1", "U123")
+    assert [part.content for message in history for part in message.parts] == [
+        "<@B123>",
+        GREETING,
     ]

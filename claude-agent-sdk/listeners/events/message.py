@@ -6,7 +6,7 @@ from slack_bolt.context.say_stream.async_say_stream import AsyncSayStream
 from slack_sdk.web.async_client import AsyncWebClient
 
 from agent import AgentDeps, run_agent
-from agent.agent import AGENT_TOOLS_SERVER, allowed_tool_name
+from agent.agent import AGENT_TOOLS_SERVER, ERROR_REPLY, allowed_tool_name
 from agent.reply_deps import build_reply_deps
 from agent.tools import create_runbook
 from listeners.views.feedback_builder import build_feedback_blocks
@@ -25,10 +25,6 @@ async def handle_message(
     say: AsyncSay,
     say_stream: AsyncSayStream,
 ):
-    """Handle messages sent to the agent via DM or in threads the bot is part of.
-
-    The agent also learns from channel messages, adding anything they settle to runbooks.
-    """
     if event.get("bot_id"):
         return
 
@@ -134,13 +130,13 @@ async def reply_to_message(
         if result.session_id:
             session_store.set_session(channel_id, thread_ts, user_id, result.session_id)
 
-    except Exception as e:
+    except Exception:
         if stopped.is_set():
             return
         logger.exception("Failed to handle message")
         try:
             await say(
-                text=f":warning: Something went wrong! ({e})",
+                text=ERROR_REPLY,
                 thread_ts=event.get("thread_ts") or event.get("ts"),
             )
         finally:

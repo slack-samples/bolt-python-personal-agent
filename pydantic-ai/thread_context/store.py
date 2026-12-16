@@ -21,10 +21,6 @@ class ConversationStore:
     def get_history(
         self, channel_id: str, thread_ts: str, user_id: str
     ) -> list[ModelMessage] | None:
-        """Retrieve conversation history for a thread.
-
-        Returns None if no history exists or if the history has expired.
-        """
         key = (channel_id, thread_ts, user_id)
         with self._lock:
             entry = self._store.get(key)
@@ -42,7 +38,6 @@ class ConversationStore:
         user_id: str,
         messages: list[ModelMessage],
     ) -> None:
-        """Store conversation history for a thread."""
         key = (channel_id, thread_ts, user_id)
         with self._lock:
             self._store[key] = {
@@ -52,7 +47,6 @@ class ConversationStore:
             self._cleanup()
 
     def has_thread(self, channel_id: str, thread_ts: str) -> bool:
-        """Check if any unexpired entry exists for a thread."""
         now = time.time()
         with self._lock:
             for (c_id, t_ts, _), entry in self._store.items():
@@ -65,7 +59,6 @@ class ConversationStore:
             return False
 
     def _cleanup(self) -> None:
-        """Remove expired entries and enforce max conversation limit."""
         now = time.time()
 
         expired = [

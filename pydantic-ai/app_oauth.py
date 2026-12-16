@@ -12,6 +12,7 @@ from slack_sdk import WebClient
 from slack_sdk.oauth.installation_store import FileInstallationStore
 from slack_sdk.oauth.state_store import FileOAuthStateStore
 
+from agent.access import warn_if_no_owner
 from agent.agent import warn_if_no_model_api_key
 from listeners import register_listeners
 
@@ -103,6 +104,7 @@ app = App(
 )
 
 register_listeners(app)
+warn_if_no_owner(logger)
 warn_if_no_model_api_key(logger)
 
 if __name__ == "__main__":

@@ -1,13 +1,17 @@
 import asyncio
 from logging import Logger
 
+from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
 from slack_bolt import BoltContext, Say, SayStream
 from slack_sdk import WebClient
 
 from agent import run_agent
+from agent.agent import ERROR_REPLY
 from agent.reply_deps import build_reply_deps
 from listeners.views.feedback_builder import build_feedback_blocks
 from thread_context import conversation_store, run_store
+
+GREETING = "Hey there! How can I help you? Ask me anything and I'll do my best."
 
 
 def handle_app_mentioned(
@@ -18,7 +22,6 @@ def handle_app_mentioned(
     say: Say,
     say_stream: SayStream,
 ):
-    """Handle @mentions in channels."""
     if event.get("bot_id"):
         return
 
@@ -34,9 +37,17 @@ def handle_app_mentioned(
         cleaned_text = text.replace(f"<@{context.bot_user_id}>", "").strip()
 
         if not cleaned_text:
-            say(
-                text="Hey there! How can I help you? Ask me anything and I'll do my best.",
-                thread_ts=thread_ts,
+            say(text=GREETING, thread_ts=thread_ts)
+            history = conversation_store.get_history(channel_id, thread_ts, user_id)
+            conversation_store.set_history(
+                channel_id,
+                thread_ts,
+                user_id,
+                [
+                    *(history or []),
+                    ModelRequest(parts=[UserPromptPart(content=text)]),
+                    ModelResponse(parts=[TextPart(content=GREETING)]),
+                ],
             )
             return
 
@@ -62,13 +73,13 @@ def handle_app_mentioned(
 
         conversation_store.set_history(channel_id, thread_ts, user_id, result.messages)
 
-    except Exception as e:
+    except Exception:
         if run.cancelled:
             return
         logger.exception("Failed to handle app mention")
         try:
             say(
-                text=f":warning: Something went wrong! ({e})",
+                text=ERROR_REPLY,
                 thread_ts=event.get("thread_ts") or event["ts"],
             )
         finally:

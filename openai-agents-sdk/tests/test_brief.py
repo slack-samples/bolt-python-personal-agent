@@ -1,6 +1,7 @@
 import logging
 from unittest.mock import AsyncMock, Mock, patch
 
+from agent.agent import ERROR_REPLY
 from listeners.commands.brief import handle_brief
 from listeners.install_url import connect_message
 
@@ -106,7 +107,7 @@ def test_brief_acks_before_running(run_agent, monkeypatch):
     ack.assert_called_once()
     assert respond.call_count == 2
     respond.assert_any_call("Putting your brief together…")
-    assert ":warning:" in respond.call_args.kwargs["text"]
+    assert respond.call_args.kwargs["text"] == ERROR_REPLY
 
 
 @patch("listeners.commands.brief.run_agent", new_callable=AsyncMock)

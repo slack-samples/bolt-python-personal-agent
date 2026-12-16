@@ -5,6 +5,7 @@ from slack_bolt import BoltContext, Say, SayStream
 from slack_sdk import WebClient
 
 from agent import AgentDeps, run_agent
+from agent.agent import ERROR_REPLY
 from agent.reply_deps import build_reply_deps
 from listeners.views.feedback_builder import build_feedback_blocks
 from thread_context import conversation_store, run_store
@@ -22,10 +23,6 @@ def handle_message(
     say: Say,
     say_stream: SayStream,
 ):
-    """Handle messages sent to the agent via DM or in threads the bot is part of.
-
-    The agent also learns from channel messages, adding anything they settle to runbooks.
-    """
     if event.get("bot_id"):
         return
 
@@ -132,13 +129,13 @@ def reply_to_message(
 
         conversation_store.set_history(channel_id, thread_ts, user_id, result.messages)
 
-    except Exception as e:
+    except Exception:
         if run.cancelled:
             return
         logger.exception("Failed to handle message")
         try:
             say(
-                text=f":warning: Something went wrong! ({e})",
+                text=ERROR_REPLY,
                 thread_ts=event.get("thread_ts") or event.get("ts"),
             )
         finally:

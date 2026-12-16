@@ -17,10 +17,6 @@ class SessionStore:
         self._max_conversations = max_conversations
 
     def get_session(self, channel_id: str, thread_ts: str, user_id: str) -> str | None:
-        """Retrieve the session ID for a requester in a thread.
-
-        Returns None if no session exists or if the session has expired.
-        """
         key = (channel_id, thread_ts, user_id)
         with self._lock:
             entry = self._store.get(key)
@@ -34,7 +30,6 @@ class SessionStore:
     def set_session(
         self, channel_id: str, thread_ts: str, user_id: str, session_id: str
     ) -> None:
-        """Store the session ID for a requester in a thread."""
         key = (channel_id, thread_ts, user_id)
         with self._lock:
             self._store[key] = {
@@ -43,8 +38,17 @@ class SessionStore:
             }
             self._cleanup()
 
+    def engage_thread(self, channel_id: str, thread_ts: str, user_id: str) -> None:
+        """Mark a requester's thread as engaged, keeping any session it already has."""
+        session_id = self.get_session(channel_id, thread_ts, user_id)
+        with self._lock:
+            self._store[(channel_id, thread_ts, user_id)] = {
+                "session_id": session_id,
+                "timestamp": time.time(),
+            }
+            self._cleanup()
+
     def has_thread(self, channel_id: str, thread_ts: str) -> bool:
-        """Check if any unexpired entry exists for a thread."""
         now = time.time()
         with self._lock:
             for (c_id, t_ts, _), entry in self._store.items():
@@ -57,7 +61,6 @@ class SessionStore:
             return False
 
     def _cleanup(self) -> None:
-        """Remove expired entries and enforce max conversation limit."""
         now = time.time()
 
         expired = [

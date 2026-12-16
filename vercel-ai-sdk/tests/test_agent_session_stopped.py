@@ -5,7 +5,7 @@ import pytest
 from slack_bolt.context.async_context import AsyncBoltContext
 from slack_sdk.web.async_client import AsyncWebClient
 
-from agent.agent import AgentResult
+from agent.agent import ERROR_REPLY, AgentResult
 from listeners.events.agent_session_stopped import handle_agent_session_stopped
 from listeners.events.app_mentioned import handle_app_mentioned
 from listeners.events.message import handle_message
@@ -233,6 +233,4 @@ class TestAgentSessionStopped:
                 say_stream=self.say_stream,
             )
 
-        self.say.assert_awaited_once_with(
-            text=":warning: Something went wrong! (boom)", thread_ts="1.0"
-        )
+        self.say.assert_awaited_once_with(text=ERROR_REPLY, thread_ts="1.0")

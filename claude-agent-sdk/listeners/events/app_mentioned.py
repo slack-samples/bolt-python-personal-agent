@@ -6,9 +6,12 @@ from slack_bolt.context.say_stream.async_say_stream import AsyncSayStream
 from slack_sdk.web.async_client import AsyncWebClient
 
 from agent import run_agent
+from agent.agent import ERROR_REPLY
 from agent.reply_deps import build_reply_deps
 from listeners.views.feedback_builder import build_feedback_blocks
 from thread_context import run_store, session_store
+
+GREETING = "Hey there! How can I help you? Ask me anything and I'll do my best."
 
 
 async def handle_app_mentioned(
@@ -19,7 +22,6 @@ async def handle_app_mentioned(
     say: AsyncSay,
     say_stream: AsyncSayStream,
 ):
-    """Handle @mentions in channels."""
     if event.get("bot_id"):
         return
 
@@ -35,10 +37,8 @@ async def handle_app_mentioned(
         cleaned_text = text.replace(f"<@{context.bot_user_id}>", "").strip()
 
         if not cleaned_text:
-            await say(
-                text="Hey there! How can I help you? Ask me anything and I'll do my best.",
-                thread_ts=thread_ts,
-            )
+            await say(text=GREETING, thread_ts=thread_ts)
+            session_store.engage_thread(channel_id, thread_ts, user_id)
             return
 
         await client.agents_sessions_setStatus(
@@ -62,13 +62,13 @@ async def handle_app_mentioned(
         if result.session_id:
             session_store.set_session(channel_id, thread_ts, user_id, result.session_id)
 
-    except Exception as e:
+    except Exception:
         if stopped.is_set():
             return
         logger.exception("Failed to handle app mention")
         try:
             await say(
-                text=f":warning: Something went wrong! ({e})",
+                text=ERROR_REPLY,
                 thread_ts=event.get("thread_ts") or event["ts"],
             )
         finally:
