@@ -13,6 +13,7 @@ from slack_sdk.oauth.installation_store import FileInstallationStore
 from slack_sdk.oauth.state_store import FileOAuthStateStore
 
 from agent.access import warn_if_no_owner
+from agent.agent import warn_if_no_model_api_key
 from listeners import register_listeners
 
 load_dotenv(dotenv_path=".env", override=False)
@@ -104,6 +105,7 @@ app = App(
 
 register_listeners(app)
 warn_if_no_owner(logger)
+warn_if_no_model_api_key(logger)
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "3000"))

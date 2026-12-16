@@ -1,5 +1,6 @@
 import asyncio
 import importlib
+import logging
 from unittest.mock import Mock, patch
 
 import pytest
@@ -189,6 +190,23 @@ def test_instructions_without_owner(load_soul, monkeypatch):
 
 def test_agent_is_named_personal_agent():
     assert agent_module.agent.name == "Personal Agent"
+
+
+def test_warns_when_no_model_api_key_is_set(monkeypatch, caplog):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    agent_module.warn_if_no_model_api_key(logging.getLogger(__name__))
+    assert "ANTHROPIC_API_KEY" in caplog.text
+    assert "OPENAI_API_KEY" in caplog.text
+
+
+@pytest.mark.parametrize("key", ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"])
+def test_no_warning_when_a_model_api_key_is_set(key, monkeypatch, caplog):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv(key, "sk-test")
+    agent_module.warn_if_no_model_api_key(logging.getLogger(__name__))
+    assert caplog.text == ""
 
 
 SLACK_MCP_TOOLS = [

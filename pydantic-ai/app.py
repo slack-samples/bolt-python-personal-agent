@@ -7,6 +7,7 @@ from slack_bolt.adapter.socket_mode import SocketModeHandler
 from slack_sdk import WebClient
 
 from agent.access import warn_if_no_owner
+from agent.agent import warn_if_no_model_api_key
 from listeners import register_listeners
 
 load_dotenv(dotenv_path=".env", override=False)
@@ -24,6 +25,7 @@ app = App(
 
 register_listeners(app)
 warn_if_no_owner(logger)
+warn_if_no_model_api_key(logger)
 
 if __name__ == "__main__":
     SocketModeHandler(app, os.environ.get("SLACK_APP_TOKEN")).start()
