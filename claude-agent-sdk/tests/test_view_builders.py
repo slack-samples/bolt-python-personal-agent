@@ -106,3 +106,25 @@ def test_build_app_home_view_scopes_mcp_to_dms():
     ):
         mcp_context = next(t for t in context_texts(view) if "Slack MCP Server" in t)
         assert "only in your DMs with the agent" in mcp_context
+
+
+def home_section_texts(view):
+    return [b["text"]["text"] for b in view["blocks"] if b["type"] == "section"]
+
+
+def test_build_app_home_view_says_how_to_get_started():
+    for view in [build_app_home_view(), build_app_home_view(is_owner=True)]:
+        assert any(
+            "DM me or mention me in a channel to get started" in text
+            for text in home_section_texts(view)
+        )
+
+
+def test_build_app_home_view_shows_brief_hint_to_owner_only():
+    assert any(
+        "/brief" in text
+        for text in home_section_texts(build_app_home_view(is_owner=True))
+    )
+    assert not any(
+        "/brief" in text for text in home_section_texts(build_app_home_view())
+    )

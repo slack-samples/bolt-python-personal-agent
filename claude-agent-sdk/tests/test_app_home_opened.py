@@ -118,6 +118,7 @@ class TestAppHomeOpened:
             kwargs = self.fake_client.views_publish.call_args.kwargs
             view_text = str(kwargs["view"])
             assert "isn't set up" in view_text
+            assert "Run `/brief`" in view_text
 
     @pytest.mark.asyncio
     async def test_home_hides_soul_status_for_guest(self, monkeypatch):
@@ -134,3 +135,4 @@ class TestAppHomeOpened:
         kwargs = self.fake_client.views_publish.call_args.kwargs
         view_text = str(kwargs["view"])
         assert "soul" not in view_text.lower()
+        assert "Run `/brief`" not in view_text
