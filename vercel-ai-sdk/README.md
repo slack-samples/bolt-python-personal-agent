@@ -214,6 +214,8 @@ pip install -e ".[dev]"
 
 This app uses Anthropic's `claude-sonnet-5.5` model through Vercel AI Gateway and the AI SDK for Python.
 
+> **Note:** AI Gateway's free tier, which every Vercel team starts on, including teams on the free Hobby plan, only covers a [subset of models](https://vercel.com/ai-gateway/models?freeTier=true) that doesn't include Anthropic's Claude models. Requests to `claude-sonnet-5.5` won't work until you [purchase AI Gateway Credits](https://vercel.com/docs/ai-gateway/pricing#top-up-your-ai-gateway-credits), which moves your team to the paid tier.
+
 1. Create an API key from the [AI Gateway API Keys page](https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys) of your Vercel dashboard.
 2. Rename `.env.sample` to `.env`.
 3. Save the AI Gateway API key to `.env`:
