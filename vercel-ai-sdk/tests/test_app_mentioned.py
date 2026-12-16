@@ -7,7 +7,7 @@ from slack_bolt.context.async_context import AsyncBoltContext
 from slack_sdk.web.async_client import AsyncWebClient
 
 from agent.agent import ERROR_REPLY, AgentResult
-from listeners.events.app_mentioned import handle_app_mentioned
+from listeners.events.app_mentioned import GREETING, handle_app_mentioned
 from thread_context import conversation_store
 
 test_logger = logging.getLogger(__name__)
@@ -140,6 +140,17 @@ async def test_empty_mention_gets_a_greeting(run_agent):
     say.assert_awaited_once()
     assert say.call_args.kwargs["thread_ts"] == "t1"
     assert "How can I help" in say.call_args.kwargs["text"]
+
+
+async def test_empty_mention_saves_the_greeting_and_engages_the_thread(run_agent):
+    await mention(mention_context(), {"text": "<@B123>", "ts": "t1"})
+
+    assert await conversation_store.has_any_conversation("C123", "t1") is True
+    history = await conversation_store.get_history("C123", "t1", "U123")
+    assert [(message.role, message.text) for message in history] == [
+        ("user", "<@B123>"),
+        ("assistant", GREETING),
+    ]
 
 
 async def test_mention_strips_only_the_bot_mention(run_agent):

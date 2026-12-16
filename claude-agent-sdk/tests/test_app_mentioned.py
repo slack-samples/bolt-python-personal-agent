@@ -6,7 +6,7 @@ from slack_bolt.context.async_context import AsyncBoltContext
 from slack_sdk.web.async_client import AsyncWebClient
 
 from agent.agent import ERROR_REPLY, AgentResult
-from listeners.events.app_mentioned import handle_app_mentioned
+from listeners.events.app_mentioned import GREETING, handle_app_mentioned
 from thread_context.store import SessionStore
 
 test_logger = logging.getLogger(__name__)
@@ -171,3 +171,41 @@ async def test_mention_error_warns_and_leaves_processing(run_agent):
         {"channel_id": "C123", "thread_ts": "t1", "status": "processing"},
         {"channel_id": "C123", "thread_ts": "t1", "status": "active"},
     ]
+
+
+@pytest.mark.asyncio
+@patch("listeners.events.app_mentioned.run_agent", new_callable=AsyncMock)
+async def test_empty_mention_greets_and_engages_the_thread(run_agent, fresh_store):
+    context = Mock(AsyncBoltContext)
+    context.channel_id = "C123"
+    context.user_id = "U123"
+    context.bot_user_id = "B123"
+    say = AsyncMock()
+
+    await handle_app_mentioned(
+        client=Mock(AsyncWebClient),
+        context=context,
+        event={"text": "<@B123>", "ts": "t1"},
+        logger=test_logger,
+        say=say,
+        say_stream=AsyncMock(return_value=make_streamer()),
+    )
+
+    run_agent.assert_not_called()
+    say.assert_awaited_once_with(text=GREETING, thread_ts="t1")
+    assert fresh_store.has_thread("C123", "t1") is True
+    assert fresh_store.get_session("C123", "t1", "U123") is None
+
+
+@pytest.mark.asyncio
+@patch("listeners.events.app_mentioned.run_agent", new_callable=AsyncMock)
+async def test_empty_mention_keeps_the_requesters_session(run_agent, fresh_store):
+    fresh_store.set_session("C123", "t1", "U123", "session-1")
+    context = Mock(AsyncBoltContext)
+    context.channel_id = "C123"
+    context.user_id = "U123"
+    context.bot_user_id = "B123"
+
+    await mention(context, {"text": "<@B123>", "thread_ts": "t1", "ts": "t2"})
+
+    assert fresh_store.get_session("C123", "t1", "U123") == "session-1"

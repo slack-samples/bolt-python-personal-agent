@@ -11,6 +11,8 @@ from agent.reply_deps import build_reply_deps
 from listeners.views.feedback_builder import build_feedback_blocks
 from thread_context import run_store, session_store
 
+GREETING = "Hey there! How can I help you? Ask me anything and I'll do my best."
+
 
 async def handle_app_mentioned(
     client: AsyncWebClient,
@@ -36,10 +38,8 @@ async def handle_app_mentioned(
         cleaned_text = text.replace(f"<@{context.bot_user_id}>", "").strip()
 
         if not cleaned_text:
-            await say(
-                text="Hey there! How can I help you? Ask me anything and I'll do my best.",
-                thread_ts=thread_ts,
-            )
+            await say(text=GREETING, thread_ts=thread_ts)
+            session_store.engage_thread(channel_id, thread_ts, user_id)
             return
 
         await client.agents_sessions_setStatus(
