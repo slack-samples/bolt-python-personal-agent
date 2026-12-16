@@ -7,11 +7,13 @@ from slack_bolt.adapter.socket_mode.async_handler import AsyncSocketModeHandler
 from slack_bolt.async_app import AsyncApp
 from slack_sdk.web.async_client import AsyncWebClient
 
+from agent.access import warn_if_no_owner
 from listeners import register_listeners
 
 load_dotenv(dotenv_path=".env", override=False)
 
 logging.basicConfig(level=logging.DEBUG)
+logger = logging.getLogger(__name__)
 
 app = AsyncApp(
     token=os.environ.get("SLACK_BOT_TOKEN"),
@@ -22,6 +24,7 @@ app = AsyncApp(
 )
 
 register_listeners(app)
+warn_if_no_owner(logger)
 
 
 async def main():

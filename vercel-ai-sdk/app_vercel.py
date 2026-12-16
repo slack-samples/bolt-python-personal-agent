@@ -15,6 +15,7 @@ from slack_bolt.request.async_request import AsyncBoltRequest
 from slack_sdk.web.async_client import AsyncWebClient
 from vercel.functions import wait_until
 
+from agent.access import warn_if_no_owner
 from listeners import register_listeners
 from oauth import BlobInstallationStore, RuntimeCacheOAuthStateStore
 
@@ -124,6 +125,7 @@ app = AsyncApp(
 )
 
 register_listeners(app)
+warn_if_no_owner(logger)
 
 app.listener_runner.lazy_listener_runner = WaitUntilLazyListenerRunner(app.logger)
 
