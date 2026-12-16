@@ -88,6 +88,7 @@ class TestAppHomeOpened:
             await self.open()
 
         assert "isn't set up" in self.view_text()
+        assert "Run `/brief`" in self.view_text()
 
     async def test_home_shows_personalized_soul_status_for_owner(self, monkeypatch):
         monkeypatch.setenv("OWNER_USER_ID", "U123")
@@ -119,6 +120,7 @@ class TestAppHomeOpened:
 
         load.assert_not_called()
         assert "soul" not in self.view_text().lower()
+        assert "Run `/brief`" not in self.view_text()
 
     async def test_home_shows_connected_with_oauth_and_a_user_token(self, monkeypatch):
         monkeypatch.setenv("SLACK_CLIENT_ID", "123.456")

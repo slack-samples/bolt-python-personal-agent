@@ -68,6 +68,7 @@ async def handle_app_home_opened(
             install_url=None if is_connected else url,
             is_connected=is_connected,
             soul_status=soul_status,
+            is_owner=user_is_owner,
         )
         await client.views_publish(user_id=user_id, view=view)
     except Exception:
