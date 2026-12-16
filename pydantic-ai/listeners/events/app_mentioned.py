@@ -22,7 +22,6 @@ def handle_app_mentioned(
     say: Say,
     say_stream: SayStream,
 ):
-    """Handle @mentions in channels."""
     if event.get("bot_id"):
         return
 
