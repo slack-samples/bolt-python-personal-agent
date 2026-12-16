@@ -5,6 +5,7 @@ from slack_bolt import BoltContext, Say, SayStream
 from slack_sdk import WebClient
 
 from agent import run_agent
+from agent.agent import ERROR_REPLY
 from agent.reply_deps import build_reply_deps
 from listeners.views.feedback_builder import build_feedback_blocks
 from thread_context import conversation_store, run_store
@@ -75,13 +76,13 @@ def handle_app_mentioned(
             channel_id, thread_ts, user_id, result.to_input_list()
         )
 
-    except Exception as e:
+    except Exception:
         if stopped.is_set():
             return
         logger.exception("Failed to handle app mention")
         try:
             say(
-                text=f":warning: Something went wrong! ({e})",
+                text=ERROR_REPLY,
                 thread_ts=event.get("thread_ts") or event["ts"],
             )
         finally:

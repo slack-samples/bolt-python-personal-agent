@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
-from agent.agent import AgentResult
+from agent.agent import ERROR_REPLY, AgentResult
 from listeners.commands.brief import handle_brief
 from listeners.install_url import connect_message
 
@@ -110,7 +110,7 @@ async def test_brief_acks_before_running(run_agent, monkeypatch):
     ack.assert_awaited_once()
     assert respond.await_count == 2
     respond.assert_any_await("Putting your brief together…")
-    assert ":warning:" in respond.call_args.kwargs["text"]
+    assert respond.call_args.kwargs["text"] == ERROR_REPLY
 
 
 @pytest.mark.asyncio

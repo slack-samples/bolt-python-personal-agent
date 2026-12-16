@@ -7,6 +7,7 @@ from slack_sdk.web.async_client import AsyncWebClient
 
 from agent import AgentDeps, run_agent
 from agent.access import is_owner, owner_user_id
+from agent.agent import ERROR_REPLY
 from listeners.install_url import connect_message
 
 BRIEF_PROMPT = "Brief me: what needs my attention today?"
@@ -54,6 +55,6 @@ async def handle_brief(
         result = await run_agent(BRIEF_PROMPT, deps, persist_session=False)
         await respond(text=result.final_output)
 
-    except Exception as e:
+    except Exception:
         logger.exception("Failed to handle /brief command")
-        await respond(text=f":warning: Something went wrong! ({e})")
+        await respond(text=ERROR_REPLY)

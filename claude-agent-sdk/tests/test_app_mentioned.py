@@ -5,7 +5,7 @@ import pytest
 from slack_bolt.context.async_context import AsyncBoltContext
 from slack_sdk.web.async_client import AsyncWebClient
 
-from agent.agent import AgentResult
+from agent.agent import ERROR_REPLY, AgentResult
 from listeners.events.app_mentioned import GREETING, handle_app_mentioned
 from thread_context.store import SessionStore
 
@@ -165,7 +165,7 @@ async def test_mention_error_warns_and_leaves_processing(run_agent):
         say_stream=AsyncMock(return_value=make_streamer()),
     )
 
-    say.assert_awaited_once()
+    say.assert_awaited_once_with(text=ERROR_REPLY, thread_ts="t1")
     statuses = client.agents_sessions_setStatus.call_args_list
     assert [status.kwargs for status in statuses] == [
         {"channel_id": "C123", "thread_ts": "t1", "status": "processing"},

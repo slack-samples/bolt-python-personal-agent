@@ -125,6 +125,8 @@ BRIEF_READ_TOOLS = [
 
 SLACK_MCP_URL = "https://mcp.slack.com/mcp"
 
+ERROR_REPLY = "Sorry, I couldn't finish that. Please try again."
+
 MAX_TURNS_REPLY = (
     f"I used all {MAX_TURNS} steps I get in one turn before finishing. "
     "Send a message and I'll pick up where I left off."
