@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 from slack_sdk.web.async_client import AsyncWebClient
 
-from agent.agent import AgentResult
+from agent.agent import ERROR_REPLY, AgentResult
 from listeners.commands import ack_command
 from listeners.commands.brief import BRIEF_PROMPT, handle_brief
 from listeners.install_url import connect_message
@@ -100,7 +100,7 @@ async def test_brief_warns_when_the_run_fails(run_agent, monkeypatch):
 
     assert respond.await_count == 2
     respond.assert_any_await("Putting your brief together…")
-    respond.assert_awaited_with(text=":warning: Something went wrong! (Agent error)")
+    respond.assert_awaited_with(text=ERROR_REPLY)
 
 
 async def test_brief_points_to_readme_without_oauth(run_agent, monkeypatch):

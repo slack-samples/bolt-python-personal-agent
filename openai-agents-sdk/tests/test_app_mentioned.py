@@ -5,6 +5,7 @@ import pytest
 from slack_bolt import BoltContext
 from slack_sdk import WebClient
 
+from agent.agent import ERROR_REPLY
 from listeners.events.app_mentioned import handle_app_mentioned
 from thread_context.store import ConversationStore
 
@@ -176,7 +177,7 @@ def test_mention_error_warns_and_leaves_processing(run_agent):
         say_stream=Mock(),
     )
 
-    say.assert_called_once()
+    say.assert_called_once_with(text=ERROR_REPLY, thread_ts="t1")
     statuses = client.agents_sessions_setStatus.call_args_list
     assert [status.kwargs for status in statuses] == [
         {"channel_id": "C123", "thread_ts": "t1", "status": "processing"},
