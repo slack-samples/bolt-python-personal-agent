@@ -1,5 +1,6 @@
 from logging import Logger
 
+import ai
 from slack_bolt.context.async_context import AsyncBoltContext
 from slack_bolt.context.say.async_say import AsyncSay
 from slack_bolt.context.say_stream.async_say_stream import AsyncSayStream
@@ -9,6 +10,8 @@ from agent import run_agent
 from agent.reply_deps import build_reply_deps
 from listeners.views.feedback_builder import build_feedback_blocks
 from thread_context import conversation_store, stop_store
+
+GREETING = "Hey there! How can I help you? Ask me anything and I'll do my best."
 
 
 async def handle_app_mentioned(
@@ -36,10 +39,23 @@ async def handle_app_mentioned(
         cleaned_text = text.replace(f"<@{context.bot_user_id}>", "").strip()
 
         if not cleaned_text:
-            await say(
-                text="Hey there! How can I help you? Ask me anything and I'll do my best.",
-                thread_ts=thread_ts,
-            )
+            await say(text=GREETING, thread_ts=thread_ts)
+            try:
+                history = await conversation_store.get_history(
+                    channel_id, thread_ts, user_id
+                )
+                await conversation_store.set_history(
+                    channel_id,
+                    thread_ts,
+                    user_id,
+                    [
+                        *(history or []),
+                        ai.user_message(text),
+                        ai.assistant_message(GREETING),
+                    ],
+                )
+            except Exception:
+                logger.exception("Failed to save the conversation history")
             return
 
         await client.agents_sessions_setStatus(

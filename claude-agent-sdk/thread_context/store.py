@@ -43,6 +43,16 @@ class SessionStore:
             }
             self._cleanup()
 
+    def engage_thread(self, channel_id: str, thread_ts: str, user_id: str) -> None:
+        """Mark a requester's thread as engaged, keeping any session it already has."""
+        session_id = self.get_session(channel_id, thread_ts, user_id)
+        with self._lock:
+            self._store[(channel_id, thread_ts, user_id)] = {
+                "session_id": session_id,
+                "timestamp": time.time(),
+            }
+            self._cleanup()
+
     def has_thread(self, channel_id: str, thread_ts: str) -> bool:
         """Check if any unexpired entry exists for a thread."""
         now = time.time()
